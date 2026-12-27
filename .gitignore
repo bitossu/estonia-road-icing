@@ -1,0 +1,6 @@
+# Large downloads that load_map.py and the research scripts fetch again
+downloads/
+# Leftovers of Python and of an interrupted download
+__pycache__/
+.pytest_cache/
+*.part

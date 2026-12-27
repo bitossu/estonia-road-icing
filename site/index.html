@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Estonia road icing map</title>
+<meta name="description" content="Icing conditions on Estonia's main roads, hour by hour. Made with open weather data and PostGIS, with a rule tested on Finnish road sensors and Estonian police records.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23bfe3ee'/%3E%3Cpath d='M4 14C4 7 12 9 12 2' fill='none' stroke='%23b5095f' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&amp;display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.13.0/maplibre-gl.css" integrity="sha384-mnM9NG1099tBMNxdDQNDKIxYcn/fmqQXFJvbT5l1MsrWvzfxBEffceBsw75/cW2R" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<span id="probe" hidden></span>
+<header>
+  <strong>Estonia road icing map</strong>
+  <nav aria-label="Sections"><a href="#counties">Counties</a><a href="#reliability">Reliability</a><a href="#method">Method</a></nav>
+</header>
+
+<main>
+<div class="sheet">
+  <div class="intro">
+    <h1 id="headline">Icing on Estonia’s main roads</h1>
+    <p id="moment">Loading the hours</p>
+  </div>
+  <div class="legend">
+    <ul>
+      <li class="likely"><span class="sample"></span><b>Icing conditions likely</b><span class="number" id="km-likely"></span><small>Rain or snow fell, road probably frozen</small></li>
+      <li class="possible"><span class="sample"></span><b>Icing conditions possible</b><span class="number" id="km-possible"></span><small>Rain or snow fell, road close to 0&nbsp;°C</small></li>
+      <li class="ice"><span class="sample"></span><b>Old ice or snow possible</b><span class="number" id="km-ice"></span><small>Below 0&nbsp;°C, something fell within 24 hours</small></li>
+      <li class="cold"><span class="sample"></span><b>Cold and dry</b><span class="number" id="km-cold"></span><small>Below 0&nbsp;°C, nothing fell for a day</small></li>
+      <li class="none"><span class="sample"></span><b>No sign of icing</b><span class="number" id="km-none"></span><small>Road probably above 0&nbsp;°C</small></li>
+      <li class="nodata"><span class="sample"></span><b>No data</b><span class="number" id="km-nodata"></span><small>No working rain gauge within 30 km</small></li>
+    </ul>
+    <p class="quiet">New rain and snow are counted over the last 3 hours. This is a study project, not a road warning: before driving, check <a href="https://tarktee.transpordiamet.ee/">Tark Tee</a>.</p>
+  </div>
+  <div id="map">
+    <p class="info" id="loading">Loading the map</p>
+    <noscript><p class="info">This map needs JavaScript.</p></noscript>
+    <label class="stations"><input type="checkbox" id="show-stations"> <span>Weather stations <small>filled: rain or snow</small></span></label>
+    <div class="info" id="info" aria-live="polite" hidden></div>
+  </div>
+  <section class="time" aria-label="Choose an hour">
+  <div>
+    <button id="back" aria-label="One hour back">‹</button>
+    <button id="play">Play</button>
+    <button id="forward" aria-label="One hour forward">›</button>
+    <button id="worst">Worst<span> hour</span></button>
+    <button id="latest">Latest<span> hour</span></button>
+    <p class="quiet">Kilometres of main road where icing conditions were <span class="key likely"><span class="sample"></span>likely</span> or <span class="key possible"><span class="sample"></span>possible</span>. Estonian time.</p>
+  </div>
+  <div class="chart">
+    <svg id="timeline" aria-hidden="true"></svg>
+    <output id="tip" hidden></output>
+    <input type="range" id="hour" min="0" value="0" step="1" aria-label="Hour shown on the map">
+  </div>
+  </section>
+</div>
+
+<section class="band" id="counties">
+  <h2 id="counties-title">Counties</h2>
+  <p class="quiet">Main roads where icing conditions were likely or possible, by county. <span id="counties-time"></span></p>
+  <table>
+    <thead><tr><th scope="col">County</th><th scope="col">Share of main roads</th><th scope="col">Likely</th><th scope="col">Possible</th></tr></thead>
+    <tbody id="counties-rows"></tbody>
+  </table>
+</section>
+
+<section class="band sea" id="reliability">
+  <h2>When the map’s method said “likely”, the road was frozen in 91% of test hours</h2>
+  <div class="split">
+    <div>
+      <p>Estonian weather stations measure the air, not the road. Finnish road stations measure both, so the method was tested there. Four places were hidden, and their weather was estimated from other places 26 to 28 km away. Nine tenths of Estonia’s main roads are closer than that to a rain gauge.</p>
+      <p>The weak point is rain and snow, which are more local than temperature. Estonian weather stations showed the same when each was hidden in turn: the temperature was typically 0.4&nbsp;°C off, and the answer about rain or snow was right in 88% of the hours.</p>
+    </div>
+    <div>
+      <table class="meaning">
+        <thead><tr><th scope="col">The method said</th><th scope="col">Road was frozen</th><th scope="col">Rain or snow fell</th><th scope="col">Both</th></tr></thead>
+        <tbody>
+          <tr class="likely"><th scope="row"><span class="sample"></span>Likely</th><td>91%</td><td>74%</td><td>68%</td></tr>
+          <tr class="possible"><th scope="row"><span class="sample"></span>Possible</th><td>35%</td><td>77%</td><td>27%</td></tr>
+          <tr class="ice"><th scope="row"><span class="sample"></span>Old ice</th><td>86%</td><td>12%</td><td>9%</td></tr>
+          <tr class="cold"><th scope="row"><span class="sample"></span>Cold and dry</th><td>90%</td><td>6%</td><td>5%</td></tr>
+          <tr class="none"><th scope="row"><span class="sample"></span>No sign</th><td>5%</td><td>32%</td><td>1%</td></tr>
+        </tbody>
+      </table>
+      <p class="quiet">50,125 hours, October to March, 2018 to 2021. “Frozen” means a road surface at or below 0&nbsp;°C. Rain and snow are counted over the last 3 hours. In the “old ice” hours they had fallen within 24 hours in 79% of the cases.</p>
+    </div>
+    <div>
+      <h3>Estonian police records agree</h3>
+      <p>After a crash with injured people the police write down the state of the road. The rule worked out the condition for 2,194 winter crashes on state roads, from 2012 to 2026, using old weather data. In hours that it called “likely”, 89% of the crashes were on ice or snow.</p>
+      <p>Crashes were also 2.2 times as frequent in those hours as in hours with no sign of icing, at the same place, weekday and time of day.</p>
+      <p>The records also improved the map. When it forgot rain and snow after three hours, it flagged 40% of the crashes on ice or snow. With the class “old ice”, which looks back 24 hours, it flags 68%.</p>
+    </div>
+    <figure>
+      <figcaption><h3>Winter crashes on ice or snow, by what the rule said</h3></figcaption>
+      <ul class="temps shares">
+        <li class="likely"><span>Likely</span><div><i style="width: 89%"></i></div><b class="number">89%</b></li>
+        <li class="possible"><span>Possible</span><div><i style="width: 66%"></i></div><b class="number">66%</b></li>
+        <li class="ice"><span>Old ice</span><div><i style="width: 69%"></i></div><b class="number">69%</b></li>
+        <li class="cold"><span>Cold and dry</span><div><i style="width: 38%"></i></div><b class="number">38%</b></li>
+        <li><span>No sign</span><div><i style="width: 14%"></i></div><b class="number">14%</b></li>
+      </ul>
+      <p class="quiet">Slippery roads cause crashes, so these shares are higher than on all roads in the same hours. The old data has about 25 weather stations, the map uses 92.</p>
+    </figure>
+    <div>
+      <h3>The first rule missed half of the frozen hours</h3>
+      <p>The map grew out of a smaller university project about Tartu County. Its rule warned whenever something fell and the air was between −2 and +2&nbsp;°C. Both rules were tested on 115,947 hours with rain or snow at 22 Finnish places, with the weather measured at the road itself. Every hour was predicted by a version of the new rule that had seen neither that winter nor that place.</p>
+      <table class="versus">
+        <thead><tr><td></td><th scope="col">First rule</th><th scope="col">This map</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Road was frozen when the rule warned</th><td>58%</td><td>93%</td></tr>
+          <tr><th scope="row">Frozen hours that the rule caught</th><td>50%</td><td>93%</td></tr>
+        </tbody>
+      </table>
+      <p>Most of that gain is simple: a plain limit, warning whenever the air is at or below +0.5&nbsp;°C, would reach 92% and 91%. The mean of the last three days helps after a cold spell, when milder rain falls on roads that are still frozen. There the plain limit caught 51% of the frozen hours, and this rule 94%.</p>
+    </div>
+    <figure>
+      <figcaption><h3>How often a wet road was frozen, by air temperature</h3></figcaption>
+      <ul class="temps" id="temps"></ul>
+      <p class="quiet">The first rule warned in the four coloured rows only. Between +1 and +2&nbsp;°C it was wrong in 85 of 100 hours, and it missed every frozen road below −2&nbsp;°C.</p>
+    </figure>
+    <div>
+      <h3>Freezing rain and official warnings, December 2026</h3>
+      <p>Some Estonian weather stations report the weather in words, which allowed a test with real ice. In December they sent 27 hourly reports of freezing rain. Each time the reporting station was left out, so that the map had to work from its neighbours. In 14 cases another rain gauge was within 30 km, and in 12 of the 14 the map said “likely”.</p>
+      <p>Official warnings are another check, because the map does not use them. It flagged most roads where the <a href="https://www.pistik.net/uudis/8627/tana-15-detsembril-2026-on-eestis-pilves-uksikute-selgimistega-ilm-sajab-lund">Weather Service warned of ice</a>, but missed one of the six warnings, for the islands on 10 December.</p>
+      <p>The map also flags roads far more often than the Weather Service warns. On the worst night, 12 December, the only official snow or ice warning was for Hiiu County.</p>
+    </div>
+    <figure>
+      <figcaption><h3>Main roads flagged, with and without an official ice warning</h3></figcaption>
+      <ul class="temps shares">
+        <li><span>Ice warning</span><div class="bar"><span class="likely" style="width: 40%"></span><span class="possible" style="width: 7%"></span><span class="ice" style="width: 31%"></span></div><b class="number">78%</b></li>
+        <li><span>No ice warning</span><div class="bar"><span class="likely" style="width: 9%"></span><span class="possible" style="width: 2%"></span><span class="ice" style="width: 13%"></span></div><b class="number">24%</b></li>
+      </ul>
+      <p class="quiet"><span class="key likely"><span class="sample"></span>Likely</span> 40% and 9%, <span class="key possible"><span class="sample"></span>possible</span> 7% and 2%, <span class="key ice"><span class="sample"></span>old ice</span> 31% and 13%. Counted over every county and hour from 1 to 27 December.</p>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="limits">
+  <h2>What the map cannot see</h2>
+  <div class="limits">
+    <div><h3>Salt and ploughs</h3><p>The map shows where ice can form, not whether it did. In one snapshot on 27 December 2026, 49 Finnish road stations had rain or snow on a road at or below 0&nbsp;°C. Fifteen reported snow and 33 a wet road, most of them salted. None reported ice.</p></div>
+    <div><h3>Frost and older ice</h3><p>If nothing fell for a day, the map never says more than “cold and dry”. In the police records, 16% of the crashes on ice or snow happened in such hours. Frost could not be predicted from air and rain measurements, and the map missed an official <a href="https://virumaateataja.postimees.ee/8596300/transpordiamet-hoiatab-teed-on-libedad">frost notice</a> on 6 December.</p></div>
+    <div><h3>Cold spots</h3><p>Bridges, shaded bends and hollows freeze first. One hexagon is about 5 km wide, so such places disappear inside it.</p></div>
+  </div>
+</section>
+
+<section class="band sea" id="method">
+  <h2>From weather stations to roads</h2>
+  <div class="steps">
+    <div><b>92</b><p>weather stations send the air temperature every hour. Half of them also measure rain and snow, and 24 report the weather in words, such as freezing rain.</p></div>
+    <div><b>1,801</b><p>hexagons cover the roads. Each takes its temperature from the five nearest thermometers, and the three nearest rain gauges vote on whether anything fell in the last 3 and the last 24 hours. Reported freezing rain counts even if the gauge is dry.</p></div>
+    <div><b>1 rule</b><p>in SQL turns the air temperature now, and the mean of the last three days, into the chance that the road is frozen.</p></div>
+    <div><b>18,119 km</b><p>of main road are cut at the hexagon edges. Every part takes the result of its own hexagon.</p></div>
+  </div>
+  <p class="lead">Python collects the data, PostgreSQL with PostGIS does all the spatial work, and FastAPI serves the same results to other programs. The layers also open in QGIS. The <a href="https://github.com/bitossu/estonia-road-icing">code and the tests</a> are on GitHub.</p>
+</section>
+</main>
+
+<footer class="band">
+  <p class="lead">Weather: Estonian Environment Agency (Keskkonnaagentuur), <a href="https://www.ilmateenistus.ee">ilmateenistus.ee</a>. Roads and towns: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, prepared by <a href="https://download.geofabrik.de/europe/estonia.html">Geofabrik</a>. Counties: Maa- ja Ruumiamet, 9 November 2026. Crashes: Estonian <a href="https://andmed.eesti.ee/datasets/inimkannatanutega-liiklusonnetuste-andmed">Transport Administration</a>, collected by the police, CC BY 3.0. Finnish road measurements: Traficom, in a <a href="https://fmi.b2share.csc.fi/records/nha1n-paf80">data set by Karsisto and Horttanainen</a> (Finnish Meteorological Institute, 2022), CC BY 4.0. Finnish snapshot: Fintraffic / <a href="https://www.digitraffic.fi/en/road-traffic/">digitraffic.fi</a>, CC BY 4.0.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.13.0/maplibre-gl.js" integrity="sha384-Nvz6wITR4vEzcMz/FWUFgkrmKDhnaQbjYxIIbwwbAFha9kWiRhmR4QjJ3zhrlnR8" crossorigin="anonymous"></script>
+<script src="app.js"></script>
+</body>
+</html>

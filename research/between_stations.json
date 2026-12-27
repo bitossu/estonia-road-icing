@@ -1,0 +1,104 @@
+{
+  "near": {
+    "places": 4,
+    "hours": 51697,
+    "nearest_km": [
+      4.0,
+      6.3
+    ],
+    "typical_temperature_error": 0.3,
+    "classes": {
+      "likely": {
+        "hours": 4194,
+        "road_frozen": 0.9046,
+        "rain_or_snow_there": 0.8102,
+        "both": 0.7418,
+        "rain_or_snow_in_24_hours_there": 0.928,
+        "share_of_icing_hours": 0.6819
+      },
+      "possible": {
+        "hours": 1700,
+        "road_frozen": 0.4047,
+        "rain_or_snow_there": 0.8212,
+        "both": 0.34,
+        "rain_or_snow_in_24_hours_there": 0.9553,
+        "share_of_icing_hours": 0.1267
+      },
+      "old ice": {
+        "hours": 8595,
+        "road_frozen": 0.869,
+        "rain_or_snow_there": 0.0705,
+        "both": 0.0542,
+        "rain_or_snow_in_24_hours_there": 0.7951,
+        "share_of_icing_hours": 0.1021
+      },
+      "cold and dry": {
+        "hours": 9523,
+        "road_frozen": 0.9015,
+        "rain_or_snow_there": 0.0358,
+        "both": 0.0285,
+        "rain_or_snow_in_24_hours_there": 0.2168,
+        "share_of_icing_hours": 0.0594
+      },
+      "no sign": {
+        "hours": 27685,
+        "road_frozen": 0.0592,
+        "rain_or_snow_there": 0.3202,
+        "both": 0.0049,
+        "rain_or_snow_in_24_hours_there": 0.7091,
+        "share_of_icing_hours": 0.0298
+      }
+    }
+  },
+  "far": {
+    "places": 4,
+    "hours": 50125,
+    "nearest_km": [
+      26.0,
+      28.1
+    ],
+    "typical_temperature_error": 0.45,
+    "classes": {
+      "likely": {
+        "hours": 3788,
+        "road_frozen": 0.911,
+        "rain_or_snow_there": 0.7447,
+        "both": 0.6843,
+        "rain_or_snow_in_24_hours_there": 0.9116,
+        "share_of_icing_hours": 0.5949
+      },
+      "possible": {
+        "hours": 1507,
+        "road_frozen": 0.3537,
+        "rain_or_snow_there": 0.7651,
+        "both": 0.2654,
+        "rain_or_snow_in_24_hours_there": 0.9283,
+        "share_of_icing_hours": 0.0918
+      },
+      "old ice": {
+        "hours": 8083,
+        "road_frozen": 0.8592,
+        "rain_or_snow_there": 0.1153,
+        "both": 0.0932,
+        "rain_or_snow_in_24_hours_there": 0.7898,
+        "share_of_icing_hours": 0.1728
+      },
+      "cold and dry": {
+        "hours": 9713,
+        "road_frozen": 0.9013,
+        "rain_or_snow_there": 0.0584,
+        "both": 0.0475,
+        "rain_or_snow_in_24_hours_there": 0.2808,
+        "share_of_icing_hours": 0.1058
+      },
+      "no sign": {
+        "hours": 27034,
+        "road_frozen": 0.0533,
+        "rain_or_snow_there": 0.3157,
+        "both": 0.0056,
+        "rain_or_snow_in_24_hours_there": 0.7023,
+        "share_of_icing_hours": 0.0347
+      }
+    }
+  }
+}

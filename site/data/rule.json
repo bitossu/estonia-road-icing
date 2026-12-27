@@ -1,0 +1,149 @@
+{
+  "source": "https://fmi.b2share.csc.fi/records/nha1n-paf80",
+  "places": 22,
+  "wet_hours": 115947,
+  "dry_hours": 292936,
+  "formula": {
+    "constant": 0.8484,
+    "air": -1.5246,
+    "mean_72h": -0.3258
+  },
+  "limits": {
+    "likely": 0.7,
+    "possible": 0.3
+  },
+  "old_rule": {
+    "hours": 115947,
+    "flagged": 44548,
+    "right_when_flagged": 0.581,
+    "freezing_hours_caught": 0.497
+  },
+  "new_rule": {
+    "hours": 115947,
+    "flagged": 52156,
+    "right_when_flagged": 0.926,
+    "freezing_hours_caught": 0.927
+  },
+  "new_rule_near_zero": {
+    "hours": 44548,
+    "flagged": 26238,
+    "right_when_flagged": 0.86,
+    "freezing_hours_caught": 0.872
+  },
+  "new_rule_dry_hours": {
+    "hours": 292936,
+    "flagged": 160166,
+    "right_when_flagged": 0.933,
+    "freezing_hours_caught": 0.901
+  },
+  "air_at_or_below_0": {
+    "hours": 115947,
+    "flagged": 42182,
+    "right_when_flagged": 0.964,
+    "freezing_hours_caught": 0.781
+  },
+  "best_limit": 0.5,
+  "air_at_or_below_best_limit": {
+    "hours": 115947,
+    "flagged": 51493,
+    "right_when_flagged": 0.916,
+    "freezing_hours_caught": 0.906
+  },
+  "after_cold_spell": {
+    "road_freezing": 0.757,
+    "new_rule": {
+      "hours": 4142,
+      "flagged": 3547,
+      "right_when_flagged": 0.832,
+      "freezing_hours_caught": 0.942
+    },
+    "air_at_or_below_best_limit": {
+      "hours": 4142,
+      "flagged": 1743,
+      "right_when_flagged": 0.915,
+      "freezing_hours_caught": 0.509
+    }
+  },
+  "classes": {
+    "likely": {
+      "hours": 44916,
+      "road_freezing": 0.963
+    },
+    "possible": {
+      "hours": 14019,
+      "road_freezing": 0.524
+    },
+    "too warm": {
+      "hours": 57012,
+      "road_freezing": 0.026
+    }
+  },
+  "air_bands": [
+    {
+      "from": -6,
+      "to": -5,
+      "hours": 2827,
+      "road_freezing": 0.999
+    },
+    {
+      "from": -5,
+      "to": -4,
+      "hours": 2788,
+      "road_freezing": 0.993
+    },
+    {
+      "from": -4,
+      "to": -3,
+      "hours": 3416,
+      "road_freezing": 0.979
+    },
+    {
+      "from": -3,
+      "to": -2,
+      "hours": 4417,
+      "road_freezing": 0.984
+    },
+    {
+      "from": -2,
+      "to": -1,
+      "hours": 5817,
+      "road_freezing": 0.973
+    },
+    {
+      "from": -1,
+      "to": 0,
+      "hours": 9989,
+      "road_freezing": 0.884
+    },
+    {
+      "from": 0,
+      "to": 1,
+      "hours": 16191,
+      "road_freezing": 0.565
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "hours": 12068,
+      "road_freezing": 0.147
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "hours": 10391,
+      "road_freezing": 0.04
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "hours": 8773,
+      "road_freezing": 0.008
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "hours": 7332,
+      "road_freezing": 0.003
+    }
+  ]
+}
