@@ -1,12 +1,14 @@
 # Estonia road icing map
 
-An hourly map of icing conditions on 18,119 km of Estonian main roads, made with PostGIS, Python and open data.
+An hourly map of icing conditions on 18,100 km of Estonian main roads, made with PostGIS, Python and open data. It updates itself.
 
-**[Open the map](https://bitossu.github.io/estonia-road-icing/)**
+**[Open the map](https://bitossu.github.io/estonia-road-icing/)** or [an icy month, December 2026](https://bitossu.github.io/estonia-road-icing/?december-2026)
+
+[![Website](https://github.com/bitossu/estonia-road-icing/actions/workflows/website.yml/badge.svg)](https://github.com/bitossu/estonia-road-icing/actions/workflows/website.yml)
 
 ![The website on 16 December 2026 at 10:00. Icing conditions were likely on the magenta roads and possible on the pink ones. Old ice or snow was possible on the brown ones.](docs/map.png)
 
-For every hour the map answers two questions. Did rain or snow just fall on a road that was probably frozen? And could ice or snow from the last day still be there? It grew out of a university project about one county and one hour. The new version covers the whole country, takes in new weather with one command, and uses a rule that was tested on real road sensors and police records.
+For every hour the map answers two questions. Did rain or snow just fall on a road that was probably frozen? And could ice or snow from the last day still be there? It grew out of a university project about one county and one hour. The new version covers the whole country, takes in new weather every hour, and uses a rule that was tested on real road sensors and police records.
 
 It is a study project, not a road warning. It was built with the help of Claude, an AI assistant.
 
@@ -60,18 +62,22 @@ All tests are explained in [research/FINDINGS.md](research/FINDINGS.md).
 ## How it works
 
 1. **Collect.** `weather.py` saves the hourly temperature and precipitation of every Estonian weather station, one CSV file per day.
-2. **Estimate.** PostGIS divides the country into 1,801 hexagons. Each takes its temperature from the five nearest thermometers, and the three nearest rain gauges vote on whether anything fell in the last 3 and the last 24 hours. Freezing rain reported by a weather sensor counts even if the gauge is dry.
+2. **Estimate.** PostGIS divides the country into 1,800 hexagons. Each takes its temperature from the five nearest thermometers, and the three nearest rain gauges vote on whether anything fell in the last 3 and the last 24 hours. Freezing rain reported by a weather sensor counts even if the gauge is dry.
 3. **Decide.** One SQL function turns the temperature now and the mean of the last three days into the chance that the road is frozen.
 4. **Show.** Roads are cut at the hexagon edges, and every part takes the result of its own hexagon. The website and the API read the same results.
+5. **Repeat.** Every hour from October to April, and once a day in summer, GitHub starts with an empty database, loads the map, collects the new weather, works out the last 31 days and publishes the website. A change in the code goes the same way, and only goes online if all tests pass.
+
+December 2026 had a lot of ice, so it stays on the website as an example. It opens by itself when the last 31 days had none.
 
 | File | What it does |
 |---|---|
 | `load_map.py` | Builds the database: counties, towns, roads, hexagons. Run once |
 | `update.py` | Collects the weather, runs the rule and writes the website files. Run every hour or day |
+| `.github/workflows/website.yml` | Does all of this every hour on GitHub's computers |
 | `api.py` | Serves the website and the API |
 | `sql/03_rule.sql` | The rule. This is the only place where it is written |
-| `site/` | The website. It also works on its own on any web server, without the database |
-| `weather/` | The collected weather |
+| `site/` | The website, with the example month. It also works on its own on any web server, without the database |
+| `weather/` | The weather of December 2026. `update.py` adds newer days |
 | `research/` | Where the rule comes from, and the tests |
 | `tests/` | Automatic checks |
 
@@ -127,4 +133,4 @@ Road sensors would show the first two, at the places where they stand. The next 
 
 ## Licence
 
-The code is free to use under the [MIT licence](LICENSE). The data keep the licences of the sources above. The road files in `site/data/` are made from OpenStreetMap and stay under the ODbL.
+The code is free to use under the [MIT licence](LICENSE). The data keep the licences of the sources above. The road files in `site/` are made from OpenStreetMap and stay under the ODbL.

@@ -1,28 +1,28 @@
-# Tests the project and puts the folder site/ on GitHub Pages after every change.
+# Keeps the website up to date. Every hour it starts an empty PostGIS database, loads the map, collects the new weather,
+# works out the last 31 days and puts the folder site/ on GitHub Pages. Every change in the project goes the same way,
+# but it only goes online if all tests pass.
 name: Website
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:    # the "Run workflow" button on the Actions page does the same by hand
+  schedule:    # in UTC. GitHub often starts these runs some minutes late
+    - cron: "23 * * 1-4,10-12 *"    # every hour from October to April. The weather site shows an hour about 12 minutes after it
+    - cron: "53 5 * * *"            # once a day all year. This run also checks that new weather still arrives
+  workflow_dispatch:    # the "Run workflow" button on the Actions page
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:    # never two at once, and always finish the one that has started
-  group: pages
+concurrency:    # never two at once, so that the weather site never has two visitors from here
+  group: website
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
+    timeout-minutes: 240    # it takes about five minutes, but over two hours if the saved weather is ever lost
+    permissions:
+      contents: read
     services:
-      database:    # an empty PostGIS that nobody else can reach and that disappears after the run
+      database:    # nobody else can reach it and it disappears after the run, so it needs no password
         image: postgis/postgis:18-3.7
         env:
           POSTGRES_DB: icing
@@ -38,30 +38,41 @@ jobs:
           python-version: "3.12"    # the oldest version that the README allows
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m pytest
-
-      - name: Can GitHub read the weather site?
-        shell: python
-        run: |
-          import sys, time
-          from datetime import datetime, timedelta, timezone
-          sys.path.insert(0, ".")
-          import weather
-          now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-          for name, action in (("station feed", weather.save_stations),
-                               ("the present hour", lambda: weather.read_hour(now)),
-                               ("two hours ago", lambda: weather.read_hour(now - timedelta(hours=2)))):
-              start = time.time()
-              try:
-                  result = action()
-                  print(f"::notice title=Weather site, {name}::answered in {time.time() - start:.1f} s, {len(result or [])} stations")
-              except Exception as problem:
-                  print(f"::warning title=Weather site, {name}::{type(problem).__name__}: {problem}")
-              time.sleep(weather.WAIT_SECONDS)
-
-      - uses: actions/configure-pages@v6
+      - name: Bring back the road and county files    # raise the number to download newer ones
+        uses: actions/cache@v6
+        with:
+          path: downloads
+          key: downloads-1
+      - name: Bring back the weather of earlier runs    # a saved copy cannot be changed, so every run saves a new one
+        uses: actions/cache@v6
+        with:
+          path: weather
+          key: weather-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: weather-
+      - run: python load_map.py
+      - run: python update.py 31
+      - name: Test the change
+        if: github.event_name != 'schedule'
+        run: python -m pytest
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      - name: Check that new weather still arrives    # once a day, because GitHub sends an e-mail about every failed run
+        if: github.event.schedule == '53 5 * * *'
+        run: |
+          newest=$(jq -r '.[-1][0]' site/data/hours.json)
+          echo "The newest hour is $newest"
+          test $(($(date +%s) - $(date -d "$newest" +%s))) -lt 86400
+
+  publish:    # a job of its own, so that only this step may change the website
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v5
         id: publish

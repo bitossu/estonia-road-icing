@@ -8,6 +8,7 @@ const CONDITIONS = [
   { css: "none", name: "No sign of icing", why: "Road probably above 0\u00a0°C." },
   { css: "nodata", name: "No data", why: "No working rain gauge within 30 km." },
 ];
+const EXAMPLE = "december-2026";    // the folder of an icy month that stays on the site. The folder "data" has the last 31 days
 const HOUR = 3600e3;
 const $ = (id) => document.getElementById(id);
 const km = (value) => Math.round(value).toLocaleString("en-GB") + " km";
@@ -17,6 +18,7 @@ const shortTime = local({ day: "numeric", month: "short", hour: "2-digit", minut
 const dayMonth = local({ day: "numeric", month: "short" });
 const isoDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Tallinn" });    // Swedish dates look like 2026-12-08
 
+let folder, version = "";           // the folder of the period on the page, and its newest hour
 let hours, cells, stations, roads, map;    // filled by start()
 let current = -1;                   // the chosen hour, as a position in hours
 let day = null;                     // everything about the chosen hour, or undefined if it did not load
@@ -27,7 +29,7 @@ const days = new Map();             // day files that are already loaded
 // LOADING
 
 async function load(path, progress) {
-  const answer = await fetch("data/" + path);
+  const answer = await fetch(`${folder}/${path}${version}`);
   if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
   if (!progress || !answer.body) return answer.json();
   const parts = [], reader = answer.body.getReader();
@@ -40,14 +42,28 @@ async function load(path, progress) {
   }
 }
 
+async function openPeriod(name) {
+  folder = name;
+  const records = await load("hours.json");
+  version = "?" + records.at(-1)[0];    // new files come every hour, and the browser must not mix them with older ones
+  hours = records.map(([time, ...road]) => ({ time: new Date(time), road }));
+}
+
 async function start() {
   try {
+    // A link can ask for a period with ?now or ?december-2026. Without that the last 31 days open, unless they had no ice.
+    const asked = (name) => new URLSearchParams(location.search).has(name);
+    if (!asked(EXAMPLE)) await openPeriod("data").catch(() => {});
+    const noIce = hours && !hours[worstHour()].road[0];
+    if (!hours || (noIce && !asked("now"))) await openPeriod(EXAMPLE);
+    const last = hours.length - 1, [likely, possible] = hours[last].road;
+    $("period-" + folder).setAttribute("aria-current", "true");
+    $("note").textContent = folder === "data" ? `The newest hour is ${shortTime.format(hours[last].time)}.`
+      : asked(EXAMPLE) ? "" : `The last 31 days ${noIce ? "had no icing conditions" : "did not load"}, so this is an example month.`;
+    $("hour").max = offset(last);
+    // Open at the present hour if something is going on. Otherwise show the worst hour of the period.
+    showHour(folder === "data" && (asked("now") || (isNow(hours[last]) && likely + possible > 0)) ? last : worstHour());
     const rule = load("rule.json").then(drawTemperatures);
-    hours = (await load("hours.json")).map(([time, ...road]) => ({ time: new Date(time), road }));
-    const [likely, possible] = hours.at(-1).road;
-    $("hour").max = offset(hours.length - 1);
-    // Open at the present hour if something is going on. Otherwise show the worst hour of the month.
-    showHour(isNow(hours.at(-1)) && likely + possible > 0 ? hours.length - 1 : worstHour());
     new ResizeObserver(drawTimeline).observe($("timeline"));
     let counties, towns;
     [counties, towns, stations, cells, roads] = await Promise.all([...["counties", "towns", "stations", "cells"].map((name) => load(name + ".json")),

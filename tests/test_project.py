@@ -61,10 +61,42 @@ def test_only_missing_hours_are_downloaded(monkeypatch, tmp_path):
     weather.collect(HOUR, HOUR + timedelta(hours=3))
     weather.collect(HOUR, HOUR + timedelta(hours=5))
     assert len(asked) == 6 and len(set(asked)) == 6
-    # In October one local hour comes twice but has one page, so it is asked for once.
+    # In October one local hour comes twice but has one page, so it is asked for once. The newest hour comes first.
     asked.clear()
     weather.collect(datetime(2025, 10, 26, 0, tzinfo=timezone.utc), datetime(2025, 10, 26, 2, tzinfo=timezone.utc))
-    assert [hour.hour for hour in asked] == [0, 2]
+    assert [hour.hour for hour in asked] == [2, 0]
+
+
+def test_a_broken_weather_site_does_not_stop_the_update(monkeypatch, tmp_path):
+    """The program runs unattended every hour. It must finish with the weather that it has and try again later."""
+    asked = []
+
+    def no_answer(url):
+        asked.append(url)
+        raise OSError("no answer")
+
+    monkeypatch.setattr(weather, "FOLDER", tmp_path)
+    monkeypatch.setattr(weather, "WAIT_SECONDS", 0)
+    monkeypatch.setattr(weather, "download", no_answer)
+    with pytest.raises(OSError):
+        weather.collect(HOUR, HOUR + timedelta(hours=9))    # the very first run cannot do without the list of stations
+    weather.write_csv(tmp_path / "stations.csv", ["station_name", "longitude", "latitude"], [["Jõhvi", "27.4", "59.3"]])
+    asked.clear()
+    weather.collect(HOUR, HOUR + timedelta(hours=9))
+    assert len(asked) == 1 + weather.GIVE_UP_AFTER          # the list of stations and three hours, not all ten
+    # A page that shows another hour is an answer too, so the program goes on to the older hours but saves nothing.
+    asked.clear()
+    monkeypatch.setattr(weather, "download", lambda url: asked.append(url) or PAGE.encode())
+    weather.collect(HOUR, HOUR + timedelta(hours=9))
+    assert len(asked) == 1 + 10
+    assert [path.name for path in tmp_path.iterdir()] == ["stations.csv"]
+
+
+def test_hours_are_chosen_by_days_or_dates():
+    first, last = weather.chosen_hours(["31"])
+    assert last - first == timedelta(days=31) and last <= datetime.now(timezone.utc) < last + timedelta(hours=2)
+    first, last = weather.chosen_hours(["2026-12-05", "2026-12-09"])
+    assert (first.isoformat(), last.isoformat()) == ("2026-12-05T00:00:00+00:00", "2026-12-09T23:00:00+00:00")
 
 
 # THE MAP AND THE RULE
@@ -255,6 +287,25 @@ def test_website_files_fit_together(database, monkeypatch, tmp_path):
     assert len(database_km) > 1    # a warm and a cold side, so that a mix-up would show
     assert {name: road_km for name, road_km in site_km.items() if road_km} == pytest.approx(database_km, abs=0.01)
     assert {road[0] for road in read("roads.json")} == {cell[0] for cell in read("cells.json")}
+
+
+def test_example_month_is_complete():
+    """The website opens this month if the last 31 days had no ice or did not load, so its files must be there and agree."""
+    page, app = ((PROJECT / "site" / name).read_text(encoding="utf-8") for name in ("index.html", "app.js"))
+    name = re.search(r'EXAMPLE = "([^"]+)"', app)[1]
+    assert f'href="?{name}" id="period-{name}"' in page
+    read = lambda file: json.loads((PROJECT / "site" / name / file).read_text(encoding="utf-8"))
+    assert len(read("counties.json")) == 15 and len(read("towns.json")) > 40 and read("rule.json") == RULE
+    cells, hours, stations = read("cells.json"), read("hours.json"), read("stations.json")
+    assert {road[0] for road in read("roads.json")} == {cell for cell, _, _ in cells}
+    road_km = np.bincount([cell for cell, _, _ in cells], [km for _, _, km in cells])
+    days = [hour for day in sorted((PROJECT / "site" / name / "days").iterdir()) for hour in read(f"days/{day.name}")]
+    assert [hour[0] for hour in days] == [hour[0] for hour in hours]
+    for (_, conditions, air, chance, *station_values), (_, *kilometres) in zip(days, hours):
+        assert len(conditions) == len(air) == len(chance) == len(road_km)
+        assert [len(values) for values in station_values] == [len(stations)] * 3
+        assert np.bincount(np.array([*conditions], int), road_km, 6) == pytest.approx(kilometres, abs=0.6)
+    assert max(likely for _, likely, *_ in hours) > 10000    # it is there to show a map full of ice
 
 
 def test_website_and_export_number_the_conditions_alike():

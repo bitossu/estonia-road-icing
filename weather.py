@@ -1,6 +1,7 @@
 """Collect hourly weather from every Estonian station into weather/, one CSV file per day.
 
     python weather.py                          the last five days
+    python weather.py 14                       the last 14 days
     python weather.py 2026-12-05 2026-12-09    these days, for example to fill a gap
 
 Hours that are already saved are skipped, so the program can be stopped and started again.
@@ -10,10 +11,12 @@ All saved times are UTC. The website itself uses Estonian local time.
 import csv
 import gzip
 import html
+import http.client
 import re
 import sys
 import time
 import urllib.request
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from xml.etree import ElementTree
@@ -28,13 +31,17 @@ TALLINN = ZoneInfo("Europe/Tallinn")
 HOUR = timedelta(hours=1)
 WAIT_SECONDS = 10    # the pause between pages that the site's robots.txt asks for
 RECHECK_HOURS = 3    # some stations report late, so the newest hours are read again
+GIVE_UP_AFTER = 3    # so many pages in a row without an answer mean that the site is down
 
 
 def download(url):
     request = urllib.request.Request(url, headers={"User-Agent": "estonia-icing-map/1.0", "Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        content = answer.read()
-        return gzip.decompress(content) if answer.headers.get("Content-Encoding") == "gzip" else content
+    try:
+        with urllib.request.urlopen(request, timeout=60) as answer:
+            content = answer.read()
+            return gzip.decompress(content) if answer.headers.get("Content-Encoding") == "gzip" else content
+    except (http.client.HTTPException, EOFError, zlib.error) as problem:
+        raise OSError(f"the answer broke off: {problem!r}") from problem
 
 
 def read_table(page):
@@ -99,21 +106,32 @@ def save_stations():
 
 
 def collect(first, last):
-    """Save every missing hour from first to last."""
-    save_stations()
+    """Save every missing hour from first to last, the newest first. What fails now is tried again by the next run."""
+    try:
+        save_stations()
+    except (OSError, ElementTree.ParseError) as problem:
+        if not (FOLDER / "stations.csv").exists():
+            raise
+        print("The station list stays as it was:", problem)
     recent = datetime.now(timezone.utc) - RECHECK_HOURS * HOUR
     hours = [first + i * HOUR for i in range(int((last - first) / HOUR) + 1)]
     # In October one local hour comes twice and the site shows it once. The second one is left out.
     missing = [hour for hour in hours if hour.astimezone(TALLINN).fold == 0
                and (hour > recent or f"{hour:%Y-%m-%dT%H:%MZ}" not in read_day(day_file(hour)))]
     print(f"{len(missing)} of {len(hours)} hours to download, about {len(missing) * (WAIT_SECONDS + 1) / 60:.0f} minutes")
-    for hour in missing:
+    unanswered = 0
+    for hour in reversed(missing):
         time.sleep(WAIT_SECONDS)
         try:
             rows = read_hour(hour)
         except (OSError, ValueError) as problem:
-            print(f"{hour:%Y-%m-%d %H:%M} UTC skipped, the next run tries again: {problem}", flush=True)
+            print(f"{hour:%Y-%m-%d %H:%M} UTC skipped: {problem}", flush=True)
+            unanswered = unanswered + 1 if isinstance(problem, OSError) else 0
+            if unanswered == GIVE_UP_AFTER:
+                print("The weather site does not answer. The other hours wait for the next run.")
+                break
             continue
+        unanswered = 0
         day = read_day(day_file(hour))
         day[f"{hour:%Y-%m-%dT%H:%MZ}"] = rows
         write_csv(day_file(hour), COLUMNS, [[time_text, *row] for time_text in sorted(day) for row in day[time_text]])
@@ -121,10 +139,10 @@ def collect(first, last):
 
 
 def chosen_hours(arguments, days=5):
-    """Two dates from the command line, or the last days up to the present hour."""
+    """Two dates from the command line, or a number of days up to the present hour."""
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    if not arguments:
-        return now - timedelta(days=days), now
+    if not arguments or arguments[0].isdigit():
+        return now - timedelta(days=int(arguments[0]) if arguments else days), now
     first, last = (datetime.fromisoformat(text).replace(tzinfo=timezone.utc) for text in (arguments[0], arguments[-1]))
     return first, min(last + 23 * HOUR, now)
 

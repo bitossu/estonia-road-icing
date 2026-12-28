@@ -1,9 +1,10 @@
 """Bring the map up to date: collect the weather, load it, run the rule, write the website files.
 
     python update.py                          the last two days
+    python update.py 31                       the last 31 days, as GitHub does every hour
     python update.py 2026-12-08 2026-12-09    these days
 
-Run it by hand or let the computer start it every hour. It only downloads hours that are missing.
+It only downloads hours that are missing. Run it by hand or let the computer start it every hour.
 """
 import csv
 import sys

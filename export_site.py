@@ -1,18 +1,20 @@
 """Write the results as small files that the website reads, so the site can run without a database.
 
-    python export_site.py    writes everything again
+    python export_site.py                  writes the folder site/data again, up to 31 days
+    python export_site.py december-2026    the same into site/december-2026, the example that stays on the site
 
-    site/data/counties.json    name and outline of each county
-    site/data/towns.json       name, population and place of each town
-    site/data/stations.json    name and place of each weather station
-    site/data/roads.json       hexagon, class, number, name and line of each road
-    site/data/cells.json       hexagon, county and road kilometres
-    site/data/hours.json       kilometres of road in each condition, hour by hour
-    site/data/rule.json        a copy of research/rule_results.json
-    site/data/days/DATE.json   everything about one day, loaded when a visitor opens that day
+    counties.json    name and outline of each county
+    towns.json       name, population and place of each town
+    stations.json    name and place of each weather station
+    roads.json       hexagon, class, number, name and line of each road
+    cells.json       hexagon, county and road kilometres
+    hours.json       kilometres of road in each condition, hour by hour
+    rule.json        a copy of research/rule_results.json
+    days/DATE.json   everything about one day, loaded when a visitor opens that day
 """
 import json
 import shutil
+import sys
 from datetime import datetime, time, timedelta
 from pathlib import Path
 
@@ -126,5 +128,7 @@ def export(database):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:]:
+        DATA = HERE / "site" / sys.argv[1]
     with psycopg.connect(DATABASE) as connection:
         export(connection)

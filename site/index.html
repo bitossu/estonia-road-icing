@@ -42,12 +42,13 @@
   </div>
   <section class="time" aria-label="Choose an hour">
   <div>
+    <nav class="period" aria-label="Period"><a href="?now" id="period-data">Last 31 days</a><a href="?december-2026" id="period-december-2026">December 2026</a></nav>
     <button id="back" aria-label="One hour back">‹</button>
     <button id="play">Play</button>
     <button id="forward" aria-label="One hour forward">›</button>
     <button id="worst">Worst<span> hour</span></button>
     <button id="latest">Latest<span> hour</span></button>
-    <p class="quiet">Kilometres of main road where icing conditions were <span class="key likely"><span class="sample"></span>likely</span> or <span class="key possible"><span class="sample"></span>possible</span>. Estonian time.</p>
+    <p class="quiet">Kilometres of main road where icing conditions were <span class="key likely"><span class="sample"></span>likely</span> or <span class="key possible"><span class="sample"></span>possible</span>. Estonian time. <span id="note"></span></p>
   </div>
   <div class="chart">
     <svg id="timeline" aria-hidden="true"></svg>
@@ -124,7 +125,7 @@
       <h3>Freezing rain and official warnings, December 2026</h3>
       <p>Some Estonian weather stations report the weather in words, which allowed a test with real ice. In December they sent 27 hourly reports of freezing rain. Each time the reporting station was left out, so that the map had to work from its neighbours. In 14 cases another rain gauge was within 30 km, and in 12 of the 14 the map said “likely”.</p>
       <p>Official warnings are another check, because the map does not use them. It flagged most roads where the <a href="https://www.pistik.net/uudis/8627/tana-15-detsembril-2026-on-eestis-pilves-uksikute-selgimistega-ilm-sajab-lund">Weather Service warned of ice</a>, but missed one of the six warnings, for the islands on 10 December.</p>
-      <p>The map also flags roads far more often than the Weather Service warns. On the worst night, 12 December, the only official snow or ice warning was for Hiiu County.</p>
+      <p>The map also flags roads far more often than the Weather Service warns. On the worst night, <a href="?december-2026">12 December</a>, the only official snow or ice warning was for Hiiu County.</p>
     </div>
     <figure>
       <figcaption><h3>Main roads flagged, with and without an official ice warning</h3></figcaption>
@@ -149,12 +150,12 @@
 <section class="band sea" id="method">
   <h2>From weather stations to roads</h2>
   <div class="steps">
-    <div><b>92</b><p>weather stations send the air temperature every hour. Half of them also measure rain and snow, and 24 report the weather in words, such as freezing rain.</p></div>
-    <div><b>1,801</b><p>hexagons cover the roads. Each takes its temperature from the five nearest thermometers, and the three nearest rain gauges vote on whether anything fell in the last 3 and the last 24 hours. Reported freezing rain counts even if the gauge is dry.</p></div>
+    <div><b>About 90</b><p>weather stations send the air temperature every hour. Half of them also measure rain and snow, and 24 report the weather in words, such as freezing rain.</p></div>
+    <div><b>1,800</b><p>hexagons cover the roads. Each takes its temperature from the five nearest thermometers, and the three nearest rain gauges vote on whether anything fell in the last 3 and the last 24 hours. Reported freezing rain counts even if the gauge is dry.</p></div>
     <div><b>1 rule</b><p>in SQL turns the air temperature now, and the mean of the last three days, into the chance that the road is frozen.</p></div>
-    <div><b>18,119 km</b><p>of main road are cut at the hexagon edges. Every part takes the result of its own hexagon.</p></div>
+    <div><b>18,100 km</b><p>of main road are cut at the hexagon edges. Every part takes the result of its own hexagon.</p></div>
   </div>
-  <p class="lead">Python collects the data, PostgreSQL with PostGIS does all the spatial work, and FastAPI serves the same results to other programs. The layers also open in QGIS. The <a href="https://github.com/bitossu/estonia-road-icing">code and the tests</a> are on GitHub.</p>
+  <p class="lead">Python collects the data, PostgreSQL with PostGIS does all the spatial work, and FastAPI serves the same results to other programs. The layers also open in QGIS. GitHub runs the whole chain again every hour from October to April, and once a day in summer. The <a href="https://github.com/bitossu/estonia-road-icing">code and the tests</a> are there too.</p>
 </section>
 </main>
 

@@ -1,5 +1,8 @@
 # Large downloads that load_map.py and the research scripts fetch again
 downloads/
+# What update.py writes. The weather of December 2026 is in the repository because the example month is made from it
+site/data/
+weather/
 # Leftovers of Python and of an interrupted download
 __pycache__/
 .pytest_cache/
