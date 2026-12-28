@@ -2,6 +2,8 @@
 
 An hourly map of icing conditions on 18,119 km of Estonian main roads, made with PostGIS, Python and open data.
 
+**[Open the map](https://bitossu.github.io/estonia-road-icing/)**
+
 ![The website on 16 December 2026 at 10:00. Icing conditions were likely on the magenta roads and possible on the pink ones. Old ice or snow was possible on the brown ones.](docs/map.png)
 
 For every hour the map answers two questions. Did rain or snow just fall on a road that was probably frozen? And could ice or snow from the last day still be there? It grew out of a university project about one county and one hour. The new version covers the whole country, takes in new weather with one command, and uses a rule that was tested on real road sensors and police records.
