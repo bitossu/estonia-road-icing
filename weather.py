@@ -30,7 +30,7 @@ COLUMNS = ["observed_at", "station_name", "air_temp_c", "humidity_pct", "wind_m_
 TALLINN = ZoneInfo("Europe/Tallinn")
 HOUR = timedelta(hours=1)
 WAIT_SECONDS = 10    # the pause between pages that the site's robots.txt asks for
-RECHECK_HOURS = 3    # some stations report late, so the newest hours are read again
+RECHECK_HOURS = 3    # some stations report late, so an hour that was read sooner than this is read again
 GIVE_UP_AFTER = 3    # so many pages in a row without an answer mean that the site is down
 
 
@@ -83,6 +83,12 @@ def read_day(path):
     return hours
 
 
+def is_final(hour):
+    """Has this hour been saved, and long enough after its time to include the stations that report late?"""
+    path = day_file(hour)
+    return f"{hour:%Y-%m-%dT%H:%MZ}" in read_day(path) and path.stat().st_mtime > (hour + RECHECK_HOURS * HOUR).timestamp()
+
+
 def write_csv(path, header, rows):
     """Write to a second file first, so that stopping the program never leaves half a file."""
     FOLDER.mkdir(exist_ok=True)
@@ -113,11 +119,9 @@ def collect(first, last):
         if not (FOLDER / "stations.csv").exists():
             raise
         print("The station list stays as it was:", problem)
-    recent = datetime.now(timezone.utc) - RECHECK_HOURS * HOUR
     hours = [first + i * HOUR for i in range(int((last - first) / HOUR) + 1)]
     # In October one local hour comes twice and the site shows it once. The second one is left out.
-    missing = [hour for hour in hours if hour.astimezone(TALLINN).fold == 0
-               and (hour > recent or f"{hour:%Y-%m-%dT%H:%MZ}" not in read_day(day_file(hour)))]
+    missing = [hour for hour in hours if hour.astimezone(TALLINN).fold == 0 and not is_final(hour)]
     print(f"{len(missing)} of {len(hours)} hours to download, about {len(missing) * (WAIT_SECONDS + 1) / 60:.0f} minutes")
     unanswered = 0
     for hour in reversed(missing):

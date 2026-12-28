@@ -1,15 +1,15 @@
-# Keeps the website up to date. Every hour it starts an empty PostGIS database, loads the map, collects the new weather,
-# works out the last 31 days and puts the folder site/ on GitHub Pages. Every change in the project goes the same way,
-# but it only goes online if all tests pass.
+# Keeps the website up to date. Again and again it starts an empty PostGIS database, loads the map, collects the new weather,
+# works out the last 31 days and puts the folder site/ on GitHub Pages. Every change in the project goes the same way.
+# Nothing goes online unless all tests pass.
 name: Website
 
 on:
   push:
     branches: [main]
-  schedule:    # in UTC. GitHub often starts these runs some minutes late
-    - cron: "23 * * 1-4,10-12 *"    # every hour from October to April. After 18 minutes nearly all stations have reported the hour
+  schedule:    # in UTC. GitHub starts many of these runs hours late or never, so clock.yml can start them too
+    - cron: "23 * * 1-4,10-12 *"    # every hour from October to April
     - cron: "53 5 * * *"            # once a day all year. This run also checks that new weather still arrives
-  workflow_dispatch:    # the "Run workflow" button on the Actions page
+  workflow_dispatch:    # for clock.yml, and for the "Run workflow" button on the Actions page
 
 concurrency:    # never two at once, so that the weather site never has two visitors from here
   group: website
@@ -51,9 +51,7 @@ jobs:
           restore-keys: weather-
       - run: python load_map.py
       - run: python update.py 31
-      - name: Test the change
-        if: github.event_name != 'schedule'
-        run: python -m pytest
+      - run: python -m pytest
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
@@ -76,3 +74,23 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v5
         id: publish
+
+  clock:    # from October to April every run also starts the clock for the next one, unless a clock is already running
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Start the clock for the next hour    # "until" tries again if GitHub does not answer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          until timer=$(gh api "repos/$GH_REPO/environments" --jq '[.environments[] | select(.name == "next-hour") | .protection_rules[].wait_timer // 0] | add // 0')
+          do sleep 60; done
+          if (( timer < 30 )); then echo "The environment next-hour has no wait timer, so GitHub decides when the next update starts."; exit; fi
+          until last=$(gh run list --workflow clock.yml --limit 1 --json createdAt --jq '.[0].createdAt // "2000-01-01"')
+          do sleep 60; done
+          minutes=$(( ($(date +%s) - $(date -d "$last" +%s)) / 60 ))
+          if (( minutes >= timer )) && [[ $(date +%-m) != [5-9] ]]
+          then until gh workflow run clock.yml; do sleep 60; done; fi

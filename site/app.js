@@ -45,7 +45,7 @@ async function load(path, progress) {
 async function openPeriod(name) {
   folder = name;
   const records = await load("hours.json");
-  version = "?" + records.at(-1)[0];    // new files come every hour, and the browser must not mix them with older ones
+  version = "?" + records.at(-1)[0];    // new files keep coming, and the browser must not mix them with older ones
   hours = records.map(([time, ...road]) => ({ time: new Date(time), road }));
 }
 

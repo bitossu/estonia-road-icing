@@ -1,0 +1,27 @@
+# Waits for the next hour and then starts the workflow "Website", which starts the next clock.
+#
+# GitHub's own timer cannot do this, because it starts many runs hours late or never:
+# https://github.com/orgs/community/discussions/211421
+# The clock needs the environment "next-hour" with a wait timer of 57 minutes (Settings > Environments).
+# The timer holds the job back, and no computer is in use meanwhile. Without the timer this workflow is never started.
+name: Clock
+
+on: workflow_dispatch
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    environment:
+      name: next-hour
+      deployment: false
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          minutes=$(( (80 - $(date +%-M)) % 60 ))    # until 20 minutes past the hour, when nearly all stations have reported
+          if (( minutes <= 20 )); then sleep ${minutes}m; fi
+          until gh workflow run website.yml; do sleep 60; done    # try again if GitHub does not answer

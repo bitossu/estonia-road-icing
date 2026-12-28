@@ -6,6 +6,7 @@ The database tests build a tiny made-up county in a separate database called ici
 it afterwards, so they never touch the real one. They use the same ICING_DB setting as the programs.
 """
 import json
+import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
@@ -65,6 +66,24 @@ def test_only_missing_hours_are_downloaded(monkeypatch, tmp_path):
     asked.clear()
     weather.collect(datetime(2025, 10, 26, 0, tzinfo=timezone.utc), datetime(2025, 10, 26, 2, tzinfo=timezone.utc))
     assert [hour.hour for hour in asked] == [2, 0]
+
+
+def test_hours_that_were_read_too_early_are_read_again(monkeypatch, tmp_path):
+    """Some stations report late, and nobody knows when the next run comes. It can be a whole night later."""
+    asked = []
+    monkeypatch.setattr(weather, "FOLDER", tmp_path)
+    monkeypatch.setattr(weather, "WAIT_SECONDS", 0)
+    monkeypatch.setattr(weather, "save_stations", lambda: None)
+    monkeypatch.setattr(weather, "read_hour", lambda hour: asked.append(hour) or [["Somewhere", "1.0", "", "", "", ""]])
+    weather.collect(HOUR, HOUR + timedelta(hours=5))    # 12:00 to 17:00
+    saved = (HOUR + timedelta(hours=5, minutes=20)).timestamp()
+    os.utime(weather.day_file(HOUR), (saved, saved))     # as if that had happened at 17:20
+    asked.clear()
+    weather.collect(HOUR, HOUR + timedelta(hours=6))
+    assert [hour.hour for hour in asked] == [18, 17, 16, 15]
+    asked.clear()
+    weather.collect(HOUR, HOUR + timedelta(hours=6))
+    assert not asked
 
 
 def test_a_broken_weather_site_does_not_stop_the_update(monkeypatch, tmp_path):
@@ -319,6 +338,15 @@ def test_example_month_is_complete():
         assert [len(values) for values in station_values] == [len(stations)] * 3
         assert np.bincount(np.array([*conditions], int), road_km, 6) == pytest.approx(kilometres, abs=0.6)
     assert max(likely for _, likely, *_ in hours) > 10000    # it is there to show a map full of ice
+
+
+def test_workflows_start_each_other():
+    """clock.yml waits for the next hour and starts website.yml, which starts the next clock. A wrong name would stop both."""
+    website, clock = ((PROJECT / ".github" / "workflows" / name).read_text(encoding="utf-8") for name in ("website.yml", "clock.yml"))
+    assert "gh workflow run website.yml" in clock and "gh workflow run clock.yml" in website
+    assert "workflow_dispatch" in website and "workflow_dispatch" in clock
+    environment = re.search(r"environment:\n +name: (\S+)", clock)[1]
+    assert f'select(.name == "{environment}")' in website
 
 
 def test_website_and_export_number_the_conditions_alike():
