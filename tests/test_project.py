@@ -263,6 +263,19 @@ def test_saved_weather_reaches_the_database(database, monkeypatch, tmp_path):
     assert rows == [("Jõhvi", -1.2, 0, True), ("Jõhvi", -1, 0.1, True), ("Jõhvi", -0.8, 0.4, False), ("Narva", -0.3, None, None)]
 
 
+def test_newest_hour_waits_for_the_rain_gauges(database):
+    """Right after the hour only some stations have reported. Nine of ten gauges are enough, eight are not."""
+    for silent, newest in ((1, HOUR), (2, HOUR - timedelta(hours=1))):
+        with database.transaction(force_rollback=True):
+            add_stations(database, [(km, -1, WET) for km in range(10)])
+            database.execute("DELETE FROM icing.cell_condition")
+            database.execute("""UPDATE icing.observation SET precipitation_mm = NULL WHERE observed_at = %s AND station_id IN
+                                (SELECT station_id FROM icing.weather_station ORDER BY station_id LIMIT %s)""", (HOUR, silent))
+            update.calculate(database, HOUR - timedelta(hours=2), HOUR)
+            hours = database.execute("SELECT DISTINCT observed_at FROM icing.cell_condition ORDER BY observed_at").fetchall()
+            assert hours[0][0] == HOUR - timedelta(hours=2) and hours[-1][0] == newest
+
+
 # THE WEBSITE AND THE API
 
 def test_website_files_fit_together(database, monkeypatch, tmp_path):

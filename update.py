@@ -50,10 +50,14 @@ def load(database, first, last):
 
 def calculate(database, first, last):
     """Run the rule in sql/03_rule.sql for every hour that has observations."""
-    hours = database.execute("""SELECT DISTINCT observed_at FROM icing.observation
-                                WHERE observed_at BETWEEN %s AND %s ORDER BY observed_at""", (first, last)).fetchall()
-    for hour in hours:
-        database.execute("SELECT icing.calculate_hour(%s)", hour)
+    hours = database.execute("""SELECT observed_at, COUNT(precipitation_mm) FROM icing.observation
+                                WHERE observed_at BETWEEN %s AND %s GROUP BY observed_at ORDER BY observed_at""", (first, last)).fetchall()
+    # Most stations report an hour 12 to 18 minutes after it. Until the rain gauges have, the newest hour has to wait,
+    # because it would show far too many roads without data.
+    if len(hours) > 1 and hours[-1][1] < 0.9 * hours[-2][1]:
+        print(f"{hours.pop()[0]} waits for the next run, because many rain gauges have not reported yet")
+    for hour, _ in hours:
+        database.execute("SELECT icing.calculate_hour(%s)", (hour,))
 
 
 def main():

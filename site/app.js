@@ -78,7 +78,7 @@ async function start() {
 
 // CHOOSING AN HOUR
 
-const isNow = (hour) => Date.now() - hour.time < 3 * HOUR;
+const isNow = (hour) => Date.now() - hour.time < 4 * HOUR;    // the updates can be late, and GitHub sometimes leaves one out
 const isUnknown = ({ road }) => road[5] > road[2] + road[3] + road[4];    // most roads have no data, so do not say that all is well
 const worstHour = () => hours.reduce((best, hour, i) => (hour.road[0] > hours[best].road[0] ? i : best), 0);
 const offset = (i) => (hours[i].time - hours[0].time) / HOUR;    // hours since the first one, because some can be missing

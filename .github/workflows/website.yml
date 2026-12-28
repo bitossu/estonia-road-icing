@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   schedule:    # in UTC. GitHub often starts these runs some minutes late
-    - cron: "23 * * 1-4,10-12 *"    # every hour from October to April. The weather site shows an hour about 12 minutes after it
+    - cron: "23 * * 1-4,10-12 *"    # every hour from October to April. After 18 minutes nearly all stations have reported the hour
     - cron: "53 5 * * *"            # once a day all year. This run also checks that new weather still arrives
   workflow_dispatch:    # the "Run workflow" button on the Actions page
 
